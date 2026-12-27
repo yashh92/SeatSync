@@ -45,6 +45,8 @@ export type EventInfo = {
   description: string;
   poster: string;
   starts: string;
+  opens: string;
+  closes: string;
   room: number;
   cap: number;
   state: string;
@@ -53,7 +55,7 @@ export type EventInfo = {
 export type Hold = {
   id: string;
   events: EventInfo;
-  items: { label: string }[];
+  items: { label: string; price: number }[];
   state: string;
   total: number;
   expires: string;
