@@ -1,0 +1,1 @@
+Keep the PostgreSQL lock order in docs/design.md. Run the disposable integration suite and invariant scan after allocation changes. Preserve SSR-independent REST recovery, idempotency replay and server prices. Keep generated data, credentials and test profiles outside Git. Use fresh migrations for database changes.

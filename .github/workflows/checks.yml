@@ -1,0 +1,48 @@
+name: SeatSync
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: seat_test
+          POSTGRES_USER: seat
+          POSTGRES_PASSWORD: ${{ github.run_id }}
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U seat" --health-interval 5s --health-timeout 5s --health-retries 12
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+    env:
+      NODE_ENV: test
+      ORIGIN: http://localhost:5173
+      DATABASE_URL: postgresql://seat:${{ github.run_id }}@localhost:5432/seat_test?connection_limit=10&pool_timeout=5
+      REDIS_URL: redis://127.0.0.1:6379
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 24, cache: npm}
+      - run: echo "ADMIN_PASSWORD=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npm run lint && npm run build && npm test
+      - run: npm run migrate && npm run seed
+      - run: npm run integration
+      - run: npx playwright install --with-deps chromium firefox
+      - run: npm run e2e && npm run verify
+      - run: npm audit --audit-level=high
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 24, cache: npm}
+      - run: npm ci
+      - name: Exercise replicated Compose stack on an isolated runner
+        run: bash infra/ci-compose.sh
+

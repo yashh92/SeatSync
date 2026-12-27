@@ -1,0 +1,216 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model audit {
+  id      Int       @id @default(autoincrement())
+  uid     String?
+  action  String
+  data    Json
+  created DateTime? @default(now()) @db.Timestamptz(6)
+  users   users?    @relation(fields: [uid], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model bookings {
+ @@unique([id,paid])
+  id       String    @id
+  paid     Boolean   @default(true)
+  created  DateTime  @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  holds    holds     @relation(fields: [id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  payments payments  @relation(fields: [id, paid], references: [res, success], onDelete: NoAction, onUpdate: NoAction)
+  tickets  tickets[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model events {
+  id          String   @id @default(dbgenerated("gen_random_uuid()"))
+  venue       String
+  name        String
+  description String
+  category    String
+  poster      String
+  starts      DateTime @db.Timestamptz(6)
+  opens       DateTime @db.Timestamptz(6)
+  closes      DateTime @db.Timestamptz(6)
+  state       String   @default("DRAFT")
+  duration    Int      @default(300)
+  cap         Int      @default(6)
+  room        Int      @default(0)
+  rate        Int      @default(2)
+  venues      venues   @relation(fields: [venue], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  holds       holds[]
+  seats       seats[]
+
+  @@unique([id, venue])
+  @@index([state, starts], map: "discovery")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model holds {
+  id       String    @id @default(dbgenerated("gen_random_uuid()"))
+  uid      String
+  event    String
+  created  DateTime  @db.Timestamptz(3)
+  expires  DateTime  @db.Timestamptz(3)
+  state    String    @default("ACTIVE")
+  total    Int
+  qty      Int
+  bookings bookings?
+  events   events    @relation(fields: [event], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users    users     @relation(fields: [uid], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  items    items[]
+  outbox   outbox[]
+  payments payments?
+  seats    seats[]
+
+  @@unique([id, event])
+  @@index([uid, created(sort: Desc)], map: "history")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model items {
+  res     String
+  event   String
+  seat    String
+  price   Int
+  seats   seats    @relation(fields: [event, seat], references: [event, id], onDelete: NoAction, onUpdate: NoAction)
+  holds   holds    @relation(fields: [res, event], references: [id, event], onDelete: NoAction, onUpdate: NoAction)
+  tickets tickets?
+
+  @@id([res, seat])
+}
+
+model notifications {
+  id      String    @id
+  uid     String
+  message String
+  created DateTime? @default(now()) @db.Timestamptz(6)
+  outbox  outbox    @relation(fields: [id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users   users     @relation(fields: [uid], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model outbox {
+  id            String         @id @default(dbgenerated("gen_random_uuid()"))
+  res           String
+  kind          String
+  created       DateTime       @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  due           DateTime       @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  attempts      Int            @default(0)
+  done          DateTime?      @db.Timestamptz(6)
+  notifications notifications?
+  holds         holds          @relation(fields: [res], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([res, kind])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model payments {
+  res      String    @id
+  success  Boolean
+  amount   Int
+  bookings bookings?
+  holds    holds     @relation(fields: [res], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([res, success])
+}
+
+model physical {
+  id                                   String   @id @default(dbgenerated("gen_random_uuid()"))
+  venue                                String
+  section                              String
+  label                                String
+  sections                             sections @relation(fields: [section, venue], references: [id, venue], onDelete: NoAction, onUpdate: NoAction)
+  seats_seats_physical_venueTophysical seats[]  @relation("seats_physical_venueTophysical")
+
+  @@unique([id, venue])
+  @@unique([venue, label])
+}
+
+model reports {
+  id      Int       @id @default(autoincrement())
+  data    Json
+  created DateTime? @default(now()) @db.Timestamptz(6)
+}
+
+model requests {
+  uid         String
+  op          String
+  key         String
+  fingerprint String
+  result      Json?
+  created     DateTime? @default(now()) @db.Timestamptz(6)
+  users       users     @relation(fields: [uid], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([uid, op, key])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model seats {
+  id                                      String   @id @default(dbgenerated("gen_random_uuid()"))
+  venue                                   String
+  event                                   String
+  physical                                String
+  price                                   Int
+  owner                                   String?
+  version                                 Int      @default(0)
+  items                                   items[]
+  events                                  events   @relation(fields: [event, venue], references: [id, venue], onDelete: NoAction, onUpdate: NoAction)
+  holds                                   holds?   @relation(fields: [owner, event], references: [id, event], onDelete: NoAction, onUpdate: NoAction)
+  physical_seats_physical_venueTophysical physical @relation("seats_physical_venueTophysical", fields: [physical, venue], references: [id, venue], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([event, id])
+  @@unique([event, physical])
+  @@index([owner], map: "owned")
+}
+
+model sections {
+  id       String     @id @default(dbgenerated("gen_random_uuid()"))
+  venue    String
+  name     String
+  physical physical[]
+  venues   venues     @relation(fields: [venue], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([id, venue])
+  @@unique([venue, name])
+}
+
+model sessions {
+  token   String   @id
+  uid     String
+  expires DateTime @db.Timestamptz(6)
+  users   users    @relation(fields: [uid], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model tickets {
+ @@unique([res,seat])
+  seat     String   @id
+  res      String
+  bookings bookings @relation(fields: [res], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  items    items    @relation(fields: [res, seat], references: [res, seat], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model users {
+  id            String          @id @default(dbgenerated("gen_random_uuid()"))
+  email         String          @unique
+  password      String
+  admin         Boolean         @default(false)
+  audit         audit[]
+  holds         holds[]
+  notifications notifications[]
+  requests      requests[]
+  sessions      sessions[]
+}
+
+model venues {
+  id       String     @id @default(dbgenerated("gen_random_uuid()"))
+  name     String
+  events   events[]
+  sections sections[]
+}
+

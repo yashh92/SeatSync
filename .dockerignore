@@ -1,0 +1,14 @@
+.git
+.env*
+*.dump
+*.pem
+*.secret
+*.log
+*.trial.json
+*.input.json
+*.output.json
+.local*
+node_modules
+**/dist
+test-results
+playwright-report

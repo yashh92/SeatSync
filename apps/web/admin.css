@@ -1,0 +1,15 @@
+label select {
+  display: block;
+  width: 100%;
+  border: 1px solid #d7d7df;
+  border-radius: 12px;
+  background: white;
+  padding: 10px 14px;
+}
+form label {
+  font-size: 14px;
+  font-weight: 550;
+}
+article h3 {
+  margin-top: 5px;
+}

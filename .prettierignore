@@ -1,0 +1,5 @@
+node_modules
+.local*
+apps/web/dist
+package-lock.json
+benchmarks/*.json
