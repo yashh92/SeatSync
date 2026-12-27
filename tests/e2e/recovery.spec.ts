@@ -64,12 +64,15 @@ test("admin form, queue, live release, reconnect, decline and expiry", async ({
   const customer = await browser.newPage(),
     observer = await browser.newPage();
   await register(customer);
-  await observer.goto("/event/" + id);
+  await observer.goto("/event/" + id + "/seats");
   await customer
     .getByRole("button", { name: "New category", exact: true })
     .click();
-  await customer.getByText(name, { exact: true }).click();
-  await customer.getByRole("button", { name: "join", exact: true }).click();
+  await customer.getByRole("heading", { name, exact: true }).click();
+  await customer.getByRole("link", { name: "Book Tickets" }).click();
+  await customer
+    .getByRole("button", { name: "Join waiting room", exact: true })
+    .click();
   const first = customer.getByRole("button", { name: /^A001 AVAILABLE/ });
   await first.click();
   await customer.getByText("Start checkout").click();
@@ -89,7 +92,7 @@ test("admin form, queue, live release, reconnect, decline and expiry", async ({
     observer.getByRole("button", { name: "A001 AVAILABLE" }),
   ).toBeVisible();
   await post(path, { duration: 3 });
-  await customer.goto("/event/" + id);
+  await customer.goto("/event/" + id + "/seats");
   await first.click();
   await customer.getByText("Start checkout").click();
   await expect(customer.getByText("EXPIRED", { exact: true })).toBeVisible({
